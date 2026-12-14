@@ -1,0 +1,10 @@
+# build trees
+**/source/out/
+**/source/build/
+output/
+# binaries built by CMake into the extension folder
+source/GMSQLite_gml/extensions/GMSQLite/*.pdb
+source/GMSQLite_gml/extensions/GMSQLite/*.lib
+source/GMSQLite_gml/extensions/GMSQLite/*.exp
+.DS_Store
+_work/

@@ -1,0 +1,443 @@
+[gml_api]
+module GMSQLite;
+
+// GMSQLite: SQLite databases for GameMaker, the same engine on every platform (HTML5 too).
+//
+// Most games only need the functions of GMSQLite_Tools: sqlite_open, sqlite_query, sqlite_exec, sqlite_insert, sqlite_transaction,
+// sqlite_query_async, sqlite_kv_set ... They are made of the functions below, which are also there for you: a statement that is
+// read row by row uses no more memory than one row.
+//
+// Databases, statements, results and jobs are numbers above 0 that are never used twice. 0 = it failed.
+// Functions that return an int32 give 0 or more when they worked and a negative SqliteError when not; sqlite_last_error() says why.
+// Names that start with __ are the plumbing of GMSQLite_Tools.
+
+[global, bind = typed_gml]
+enum SqliteError : int32
+{
+    Ok = 0,
+    // SQLite's own codes, negative
+    Error = -1,            // wrong SQL, no such table, ...
+    Internal = -2,
+    Permission = -3,
+    Aborted = -4,
+    Busy = -5,             // another connection or program is writing
+    Locked = -6,
+    OutOfMemory = -7,
+    ReadOnly = -8,
+    Interrupted = -9,
+    InputOutput = -10,     // the disk
+    Corrupt = -11,         // the file is damaged
+    NotFound = -12,
+    Full = -13,            // the disk, or the browser's storage
+    CannotOpen = -14,
+    Protocol = -15,
+    SchemaChanged = -17,
+    TooBig = -18,
+    Constraint = -19,      // UNIQUE, NOT NULL, CHECK, FOREIGN KEY: sqlite_last_error_extended() says which
+    Mismatch = -20,
+    Misuse = -21,
+    OutOfRange = -25,
+    NotADatabase = -26,
+    // GMSQLite's
+    InvalidHandle = -100,  // no such database, statement, result or job (any more)
+    InvalidArgument = -101,
+    MissingValue = -102,   // a parameter of the SQL got no value, or a value has no parameter
+    NotReady = -103,       // a browser that is still loading: sqlite_is_ready()
+    Cancelled = -104,
+    TimeLimit = -105,      // SqliteOption.TimeLimit
+    BufferTooSmall = -106,
+    NewerVersion = -107,   // sqlite_migrate: the file comes from a newer version of the game
+    StorageConflict = -108 // HTML5: another tab saved the same database
+}
+
+// sqlite_open
+[global, bind = typed_gml]
+enum SqliteOpen : int32
+{
+    Create = 0,     // the save area, read and write; made when it isn't there. Starts as a copy of the included file of that name, if any
+    Existing = 1,   // a database of the save area; fails when there is none
+    ReadOnly = 2,   // the save area first, then the included files
+    Included = 3    // only the included files, read-only
+}
+
+// sqlite_set_option
+[global, bind = typed_gml]
+enum SqliteOption : int32
+{
+    Journal = 0,      // SqliteJournal. Default Wal
+    Safety = 1,       // SqliteSafety. Default Normal
+    BusyTimeout = 2,  // milliseconds to wait for another connection that is writing. Default 2000
+    TimeLimit = 3,    // milliseconds after which a call is stopped (SqliteError.TimeLimit). 0 = never, the default. Not for async jobs
+    ForeignKeys = 4,  // 1: REFERENCES is enforced, the default (SQLite's own default is 0)
+    Integers = 5,     // SqliteIntegers. Default Number
+    CacheSize = 6     // KB of memory for pages. Default 2000
+}
+
+[global, bind = typed_gml]
+enum SqliteJournal : int32
+{
+    Wal = 0,     // fast; while the file is open there are two more beside it, -wal and -shm
+    Delete = 1,  // one file, plus a -journal during each write. Slower, readers and writers wait for each other
+    Memory = 2   // a killed game can leave a damaged file. What HTML5 uses, where the browser's storage does the protecting
+}
+
+[global, bind = typed_gml]
+enum SqliteSafety : int32
+{
+    Fast = 0,    // never waits for the disk: a power cut can damage the file, a killed game can't
+    Normal = 1,  // a power cut can take back the last commits, never damage the file (with SqliteJournal.Wal)
+    Full = 2     // every commit waits until the disk has it
+}
+
+[global, bind = typed_gml]
+enum SqliteIntegers : int32
+{
+    Number = 0,  // whole numbers up to 2^53 come as GameMaker's usual numbers, larger ones as int64
+    Int64 = 1    // always int64
+}
+
+[global, bind = typed_gml]
+enum SqliteType : int32
+{
+    Null = 0,
+    Integer = 1,
+    Real = 2,
+    Text = 3,
+    Blob = 4
+}
+
+// sqlite_get_storage().state
+[global, bind = typed_gml]
+enum SqliteStorage : int32
+{
+    Files = 0,       // real files
+    Loading = 1,     // a browser's storage, not read yet
+    Browser = 2,     // a browser's storage (IndexedDB)
+    MemoryOnly = 3   // the browser refuses storage (private window, blocked cookies): databases work but are gone with the page
+}
+
+// sqlite_get_info
+[global]
+class `[[SqliteInfo]]` prototype Object
+{
+    [field] property databases : real { get; set; }
+    [field] property statements : real { get; set; }   // not finalized yet
+    [field] property results : real { get; set; }      // native memory that GMSQLite_Tools has not read yet
+    [field] property jobs : real { get; set; }         // waiting or running
+    [field] property gmjobs : bool { get; set; }       // the jobs run on GMJobs' threads
+}
+
+// sqlite_get_storage
+[global]
+class `[[SqliteStorageInfo]]` prototype Object
+{
+    [field] property state : int32 { get; set; }       // SqliteStorage
+    [field] property saving : bool { get; set; }       // HTML5: something is not stored yet
+    [field] property error : int32 { get; set; }       // HTML5: SqliteError of the last try to save, 0 = fine
+    [field] property bytes : real { get; set; }        // HTML5: size of all stored databases
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// General
+// ---------------------------------------------------------------------------------------------------------------------
+
+// "GMSQLite 1.0.0 (SQLite 3.55.0)"
+[global, bind = typed_gml]
+function sqlite_get_version() : string;
+
+// Always true, except in a browser during the first moments, while it reads what it stored
+[global, bind = typed_gml]
+function sqlite_is_ready() : bool;
+
+// callback() once it is ready: at once (in the next frame) on all platforms but HTML5
+[global, bind = typed_gml]
+function sqlite_on_ready(callback : func) : int32;
+
+[global, bind = typed_gml, type_hint = SqliteInfo]
+function sqlite_get_info() : gmval;
+
+[global, bind = typed_gml, type_hint = SqliteStorageInfo]
+function sqlite_get_storage() : gmval;
+
+// Closes everything. Called by itself at the end of the game. Afterwards everything can be used again
+[global, finish_fn, bind = typed_gml]
+function sqlite_shutdown() : int32;
+
+// Folders for plain file names, and the name of the game in a browser's storage. GMSQLite_Tools does this
+[global, bind = typed_gml]
+function __sqlite_set_folders(save_area : string, included : string, game : string) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The last error. Every function that can fail sets it, also when it worked (then it is SqliteError.Ok)
+// ---------------------------------------------------------------------------------------------------------------------
+
+[global, bind = typed_gml]
+function sqlite_last_error_code() : int32;
+
+// In words, with line and column when the SQL is wrong
+[global, bind = typed_gml]
+function sqlite_last_error() : string;
+
+// SQLite's "extended result code", such as 2067: UNIQUE constraint failed (https://sqlite.org/rescode.html)
+[global, bind = typed_gml]
+function sqlite_last_error_extended() : int32;
+
+// Where in the SQL: 1 = its first character (as GML counts), 0 = unknown
+[global, bind = typed_gml]
+function sqlite_last_error_position() : int32;
+
+[global, bind = typed_gml]
+function sqlite_last_error_line() : int32;
+
+[global, bind = typed_gml]
+function sqlite_last_error_column() : int32;
+
+// The SQL that failed, "" when none did
+[global, bind = typed_gml]
+function sqlite_last_error_sql() : string;
+
+// Sets the last error, for errors that GMSQLite_Tools finds. Returns the code
+[global, bind = typed_gml]
+function __sqlite_fail(code : int32, message : string) : int32;
+
+// "Constraint" for SqliteError.Constraint
+[global, bind = typed_gml]
+function sqlite_error_name(code : int32) : string;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Databases. sqlite_open(name, mode) is in GMSQLite_Tools
+// ---------------------------------------------------------------------------------------------------------------------
+
+// mode: SqliteOpen. 0 = failed. The code NotFound with the extended code 1 means: ask GameMaker for the included file
+[global, bind = typed_gml]
+function __sqlite_open(name : string, mode : int32) : real;
+
+// The bytes of an included file, for platforms where C++ can't open it (inside an APK, on a web server)
+[global, bind = typed_gml]
+function __sqlite_open_included(name : string, mode : int32, [type_hint = buffer] buffer : gmval, size : real) : real;
+
+// A database in memory, gone when it is closed. sqlite_open(":memory:") does the same
+[global, bind = typed_gml]
+function sqlite_open_memory() : real;
+
+// A database in memory from the bytes of sqlite_to_buffer(), or of a database file. size -1 = to the end
+[global, bind = typed_gml]
+function sqlite_open_buffer([type_hint = buffer] buffer : gmval, offset : real, size : real) : real;
+
+// Unfinished jobs are cancelled (their callbacks still come), an open transaction is rolled back, statements are finalized
+[global, bind = typed_gml]
+function sqlite_close(db : real) : int32;
+
+[global, bind = typed_gml]
+function sqlite_is_open(db : real) : bool;
+
+// The whole path of the file, ":memory:" for one in memory, the plain name on HTML5
+[global, bind = typed_gml]
+function sqlite_get_path(db : real) : string;
+
+[global, bind = typed_gml]
+function sqlite_set_option(db : real, option : int32, value : real) : int32;
+
+[global, bind = typed_gml]
+function sqlite_get_option(db : real, option : int32) : real;
+
+// Does this name (save area) have a database?
+[global, bind = typed_gml]
+function sqlite_file_exists(name : string) : bool;
+
+// Deletes a database in the save area with the files beside it. Not while it is open (SqliteError.Busy)
+[global, bind = typed_gml]
+function sqlite_file_delete(name : string) : int32;
+
+// Waits until everything committed so far is really on the disk. HTML5 can't wait: callback(code) comes when the browser has stored
+// it. Other platforms call it too, in the next frame
+[global, bind = typed_gml]
+function sqlite_flush(db : real, [type_hint = `func?`] callback : gmval) : int32;
+
+// Copies the whole database to another file in the save area, while it is in use. The old file of that name stays until the copy
+// is complete
+[global, bind = typed_gml]
+function sqlite_backup(db : real, name : string) : int32;
+
+// The other way: everything in db becomes what the file has. The file is checked first, db stays as it was when it is damaged
+[global, bind = typed_gml]
+function sqlite_restore(db : real, name : string) : int32;
+
+// "ok", or what is damaged. Reads the whole file
+[global, bind = typed_gml]
+function sqlite_check(db : real) : string;
+
+// A result with the bytes of the whole database, for __sqlite_result_read. sqlite_to_buffer() in GMSQLite_Tools is simpler
+[global, bind = typed_gml]
+function __sqlite_serialize(db : real) : real;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Transactions. They can be nested: the inner ones are savepoints
+// ---------------------------------------------------------------------------------------------------------------------
+
+[global, bind = typed_gml]
+function sqlite_begin(db : real) : int32;
+
+[global, bind = typed_gml]
+function sqlite_commit(db : real) : int32;
+
+[global, bind = typed_gml]
+function sqlite_rollback(db : real) : int32;
+
+// sqlite_rollback that leaves the last error as it is: what went wrong before is what the game wants to know
+[global, bind = typed_gml]
+function __sqlite_undo(db : real) : int32;
+
+// How many are open: 0 = none
+[global, bind = typed_gml]
+function sqlite_transaction_depth(db : real) : int32;
+
+// Rows changed by the last INSERT, UPDATE or DELETE
+[global, bind = typed_gml]
+function sqlite_changes(db : real) : real;
+
+// rowid of the last row that was inserted
+[global, bind = typed_gml]
+function sqlite_last_insert_id(db : real) : real;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// SQL in one call, the plumbing of sqlite_query and sqlite_exec. docs/PACKED.md describes the bytes
+// ---------------------------------------------------------------------------------------------------------------------
+
+// One or more statements without parameters. Returns the number of changed rows
+[global, bind = typed_gml]
+function __sqlite_script(db : real, sql : string) : real;
+
+// One statement, for each set of values in params. Writes a head and the rows into out: those that don't fit wait as a result
+[global, bind = typed_gml]
+function __sqlite_run(db : real, sql : string, [type_hint = buffer] params : gmval, [type_hint = buffer] out : gmval) : int32;
+
+// A copy of some bytes that the next __sqlite_run or __sqlite_run_async uses as a value. Returns its number
+[global, bind = typed_gml]
+function __sqlite_stage_blob([type_hint = buffer] buffer : gmval, offset : real, size : real) : int32;
+
+[global, bind = typed_gml]
+function __sqlite_clear_stage() : int32;
+
+[global, bind = typed_gml]
+function __sqlite_result_size(result : real) : real;
+
+// Copies the bytes from `from` on. Returns how many
+[global, bind = typed_gml]
+function __sqlite_result_read(result : real, from : real, [type_hint = buffer] buffer : gmval, offset : real) : real;
+
+[global, bind = typed_gml]
+function __sqlite_result_blob(result : real, index : int32, [type_hint = buffer] buffer : gmval, offset : real) : real;
+
+[global, bind = typed_gml]
+function __sqlite_result_free(result : real) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Jobs: SQL on another thread. sqlite_query_async, sqlite_exec_async ... in GMSQLite_Tools are simpler
+// ---------------------------------------------------------------------------------------------------------------------
+
+// kind 0: as __sqlite_run, 1: as __sqlite_script, 2: backup to the file named by sql.
+// callback(job, code, result, changes, last insert id, milliseconds, message, extended code, position, line, column) comes
+// exactly once, also when it failed or was cancelled. Returns the job
+[global, bind = typed_gml]
+function __sqlite_run_async(db : real, sql : string, [type_hint = buffer] params : gmval, kind : int32, callback : func) : real;
+
+// Its callback comes with SqliteError.Cancelled. What it changed is taken back
+[global, bind = typed_gml]
+function sqlite_cancel(job : real) : int32;
+
+// How many jobs of this database wait or run
+[global, bind = typed_gml]
+function sqlite_jobs(db : real) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Statements, for reading row by row
+//
+//     var _s = sqlite_prepare(db, "SELECT name, price FROM items WHERE price < ?");
+//     sqlite_bind(_s, 1, 100);
+//     while (sqlite_step(_s)) show_debug_message(sqlite_column_text(_s, 0));
+//     sqlite_finalize(_s);
+// ---------------------------------------------------------------------------------------------------------------------
+
+[global, bind = typed_gml]
+function sqlite_prepare(db : real, sql : string) : real;
+
+[global, bind = typed_gml]
+function sqlite_finalize(statement : real) : int32;
+
+// 1 = there is a row, 0 = no more rows, less = an error
+[global, bind = typed_gml]
+function sqlite_step(statement : real) : int32;
+
+// Back to the start. The values stay
+[global, bind = typed_gml]
+function sqlite_reset(statement : real) : int32;
+
+// How many values it needs
+[global, bind = typed_gml]
+function sqlite_bind_count(statement : real) : int32;
+
+// The number of :name (the first is 1), 0 = it has none of that name
+[global, bind = typed_gml]
+function sqlite_bind_index(statement : real, name : string) : int32;
+
+// A whole number is stored as INTEGER, others as REAL. NaN becomes NULL (SQLite has none)
+[global, bind = typed_gml]
+function sqlite_bind_number(statement : real, index : int32, value : real) : int32;
+
+// Always REAL: 5 is stored as 5.0
+[global, bind = typed_gml]
+function sqlite_bind_real(statement : real, index : int32, value : real) : int32;
+
+[global, bind = typed_gml]
+function sqlite_bind_int64(statement : real, index : int32, [type_hint = uint64] value : gmval) : int32;
+
+[global, bind = typed_gml]
+function sqlite_bind_text(statement : real, index : int32, value : string) : int32;
+
+[global, bind = typed_gml]
+function sqlite_bind_null(statement : real, index : int32) : int32;
+
+[global, bind = typed_gml]
+function sqlite_bind_blob(statement : real, index : int32, [type_hint = buffer] buffer : gmval, offset : real, size : real) : int32;
+
+[global, bind = typed_gml]
+function sqlite_column_count(statement : real) : int32;
+
+[global, bind = typed_gml]
+function sqlite_column_name(statement : real, column : int32) : string;
+
+// SqliteType of the value in this row
+[global, bind = typed_gml]
+function sqlite_column_type(statement : real, column : int32) : int32;
+
+// Integers above 2^53 are rounded: use sqlite_column_int64
+[global, bind = typed_gml]
+function sqlite_column_number(statement : real, column : int32) : real;
+
+[global, bind = typed_gml, type_hint = uint64]
+function sqlite_column_int64(statement : real, column : int32) : gmval;
+
+[global, bind = typed_gml]
+function sqlite_column_text(statement : real, column : int32) : string;
+
+// Bytes of a text or blob
+[global, bind = typed_gml]
+function sqlite_column_size(statement : real, column : int32) : real;
+
+// Copies a blob into a buffer that is large enough. Returns the number of bytes
+[global, bind = typed_gml]
+function sqlite_column_blob(statement : real, column : int32, [type_hint = buffer] buffer : gmval, offset : real) : real;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Parts of large blobs, without loading the rest. Its size stays: make room with zeroblob(size) in SQL
+// ---------------------------------------------------------------------------------------------------------------------
+
+[global, bind = typed_gml]
+function sqlite_blob_size(db : real, table : string, column : string, rowid : real) : real;
+
+[global, bind = typed_gml]
+function sqlite_blob_read(db : real, table : string, column : string, rowid : real, from : real, size : real, [type_hint = buffer] buffer : gmval, offset : real) : real;
+
+[global, bind = typed_gml]
+function sqlite_blob_write(db : real, table : string, column : string, rowid : real, from : real, size : real, [type_hint = buffer] buffer : gmval, offset : real) : real;

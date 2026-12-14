@@ -1,0 +1,62 @@
+<!DOCTYPE html><meta charset="utf-8"><title>GMSQLite storage bench</title><body><script>
+// IndexedDB against OPFS for a database that lives in memory and is saved after each commit. docs/HTML5.md has the results.
+const MB = 1 << 20, SIZE = 8 * MB, out = {};
+const median = a => a.sort((x, y) => x - y)[a.length >> 1];
+const req = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const done = t => new Promise((ok, no) => { t.oncomplete = ok; t.onerror = t.onabort = () => no(t.error); });
+async function idb(block, durability) {
+  const name = 'bench' + block + durability;
+  await req(indexedDB.deleteDatabase(name));
+  const o = indexedDB.open(name, 1); o.onupgradeneeded = () => o.result.createObjectStore('b');
+  const db = await req(o), data = crypto.getRandomValues(new Uint8Array(65536)), n = SIZE / block;
+  const piece = () => { const b = new Uint8Array(block); for (let i = 0; i < block; i += 65536) b.set(data.subarray(0, Math.min(65536, block)), i); return b; };
+  let t = performance.now(), tx = db.transaction('b', 'readwrite', { durability }), s = tx.objectStore('b');
+  for (let i = 0; i < n; i++) s.put(piece(), ['save.db', i]);
+  await done(tx);
+  const r = { write_all: performance.now() - t }, commits = [];
+  for (let k = 0; k < 40; k++) {
+    t = performance.now(); tx = db.transaction('b', 'readwrite', { durability }); s = tx.objectStore('b');
+    for (let j = 0; j < 4; j++) s.put(piece(), ['save.db', (k * 37 + j * 211) % n]);
+    await done(tx); commits.push(performance.now() - t);
+  }
+  r.commit4 = median(commits); const loads = [];
+  for (let k = 0; k < 5; k++) {
+    t = performance.now(); const all = await req(db.transaction('b').objectStore('b').getAll(IDBKeyRange.bound(['save.db', 0], ['save.db', Infinity])));
+    const m = new Uint8Array(SIZE); all.forEach((b, i) => m.set(b, i * block)); loads.push(performance.now() - t);
+  }
+  r.load_all = median(loads); db.close(); await req(indexedDB.deleteDatabase(name));
+  return r;
+}
+const opfsWorker = `onmessage = async e => { try {
+  const root = await navigator.storage.getDirectory(), f = await (await root.getFileHandle('bench.db', { create: true })).createSyncAccessHandle();
+  const j = await (await root.getFileHandle('bench.journal', { create: true })).createSyncAccessHandle();
+  const SIZE = ${SIZE}, data = new Uint8Array(SIZE).map((v, i) => i * 31), p = new Uint8Array(4096);
+  let t = performance.now(); f.write(data, { at: 0 }); f.flush(); postMessage({ write_all: performance.now() - t });
+  onmessage = m => {
+    if (m.data === 'load') { const b = new Uint8Array(SIZE); f.read(b, { at: 0 }); postMessage(b.buffer, [b.buffer]); return; }
+    if (m.data === 'end') { f.close(); j.close(); root.removeEntry('bench.db').then(() => root.removeEntry('bench.journal')).then(() => postMessage('ended')); return; }
+    const k = m.data.k;                                        // a commit that survives a crash: journal, flush, pages, flush, journal away
+    for (let i = 0; i < 4; i++) j.write(m.data.pages[i], { at: i * 4096 }); j.flush();
+    for (let i = 0; i < 4; i++) f.write(m.data.pages[i], { at: ((k * 37 + i * 211) % (SIZE / 4096)) * 4096 }); f.flush();
+    j.truncate(0); j.flush(); postMessage('ok');
+  };
+} catch (x) { postMessage({ error: String(x) }); } }`;
+async function opfs() {
+  const t0 = performance.now(), w = new Worker(URL.createObjectURL(new Blob([opfsWorker])));
+  const next = () => new Promise((ok, no) => { w.onmessage = m => ok(m.data); w.onerror = e => no(new Error(e.message)); });
+  let n = next(); w.postMessage(0); const r = await n; if (r.error) throw new Error(r.error);
+  r.start_worker = performance.now() - t0 - r.write_all; const commits = [], loads = [];
+  for (let k = 0; k < 40; k++) { const t = performance.now(); n = next(); w.postMessage({ k, pages: [0, 1, 2, 3].map(() => new Uint8Array(4096)) }); await n; commits.push(performance.now() - t); }
+  r.commit4 = median(commits);
+  for (let k = 0; k < 5; k++) { const t = performance.now(); n = next(); w.postMessage('load'); await n; loads.push(performance.now() - t); }
+  r.load_all = median(loads); n = next(); w.postMessage('end'); await n; w.terminate(); return r;
+}
+if (window !== top) { const log = console.log; console.log = t => { log(t); parent.postMessage(t, '*'); }; } // another site's console isn't the page's
+(async () => {
+  const where = window === top ? 'page' : 'iframe', say = (k, v) => { out[k] = v; console.log('BENCH ' + where + ' ' + k + ' ' + JSON.stringify(v, (a, b) => typeof b === 'number' ? Math.round(b * 10) / 10 : b)); };
+  say('env', { isolated: crossOriginIsolated, origin: location.origin });
+  for (const b of [4096, 16384, 65536, 262144]) for (const d of ['relaxed', 'strict']) { try { say('idb ' + b + ' ' + d, await idb(b, d)); } catch (e) { say('idb ' + b + ' ' + d, String(e)); } }
+  try { say('opfs', await opfs()); } catch (e) { say('opfs', String(e)); }
+  console.log('BENCH ' + where + ' END');
+})();
+</script>

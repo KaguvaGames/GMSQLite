@@ -1,0 +1,82 @@
+// ##### extgen :: Auto-generated file do not edit!! #####
+
+#import <Foundation/Foundation.h>
+
+@interface GMSQLiteInternal : NSObject
+- (char*)__EXT_NATIVE__sqlite_get_version;
+- (double)__EXT_NATIVE__sqlite_is_ready;
+- (double)__EXT_NATIVE__sqlite_on_ready:(char*)__arg_buffer arg1:(double)__arg_buffer_length;
+- (double)__EXT_NATIVE__sqlite_get_info:(char*)__ret_buffer arg1:(double)__ret_buffer_length;
+- (double)__EXT_NATIVE__sqlite_get_storage:(char*)__ret_buffer arg1:(double)__ret_buffer_length;
+- (double)__EXT_NATIVE__sqlite_shutdown;
+- (double)__EXT_NATIVE____sqlite_set_folders:(char*)save_area arg1:(char*)included arg2:(char*)game;
+- (double)__EXT_NATIVE__sqlite_last_error_code;
+- (char*)__EXT_NATIVE__sqlite_last_error;
+- (double)__EXT_NATIVE__sqlite_last_error_extended;
+- (double)__EXT_NATIVE__sqlite_last_error_position;
+- (double)__EXT_NATIVE__sqlite_last_error_line;
+- (double)__EXT_NATIVE__sqlite_last_error_column;
+- (char*)__EXT_NATIVE__sqlite_last_error_sql;
+- (double)__EXT_NATIVE____sqlite_fail:(double)code arg1:(char*)message;
+- (char*)__EXT_NATIVE__sqlite_error_name:(double)code;
+- (double)__EXT_NATIVE____sqlite_open:(char*)name arg1:(double)mode;
+- (double)__EXT_NATIVE____sqlite_open_included:(char*)__arg_buffer arg1:(double)__arg_buffer_length;
+- (double)__EXT_NATIVE__sqlite_open_memory;
+- (double)__EXT_NATIVE__sqlite_open_buffer:(char*)__arg_buffer arg1:(double)__arg_buffer_length;
+- (double)__EXT_NATIVE__sqlite_close:(double)db;
+- (double)__EXT_NATIVE__sqlite_is_open:(double)db;
+- (char*)__EXT_NATIVE__sqlite_get_path:(double)db;
+- (double)__EXT_NATIVE__sqlite_set_option:(double)db arg1:(double)option arg2:(double)value;
+- (double)__EXT_NATIVE__sqlite_get_option:(double)db arg1:(double)option;
+- (double)__EXT_NATIVE__sqlite_file_exists:(char*)name;
+- (double)__EXT_NATIVE__sqlite_file_delete:(char*)name;
+- (double)__EXT_NATIVE__sqlite_flush:(char*)__arg_buffer arg1:(double)__arg_buffer_length;
+- (double)__EXT_NATIVE__sqlite_backup:(double)db arg1:(char*)name;
+- (double)__EXT_NATIVE__sqlite_restore:(double)db arg1:(char*)name;
+- (char*)__EXT_NATIVE__sqlite_check:(double)db;
+- (double)__EXT_NATIVE____sqlite_serialize:(double)db;
+- (double)__EXT_NATIVE__sqlite_begin:(double)db;
+- (double)__EXT_NATIVE__sqlite_commit:(double)db;
+- (double)__EXT_NATIVE__sqlite_rollback:(double)db;
+- (double)__EXT_NATIVE____sqlite_undo:(double)db;
+- (double)__EXT_NATIVE__sqlite_transaction_depth:(double)db;
+- (double)__EXT_NATIVE__sqlite_changes:(double)db;
+- (double)__EXT_NATIVE__sqlite_last_insert_id:(double)db;
+- (double)__EXT_NATIVE____sqlite_script:(double)db arg1:(char*)sql;
+- (double)__EXT_NATIVE____sqlite_run:(char*)__arg_buffer arg1:(double)__arg_buffer_length;
+- (double)__EXT_NATIVE____sqlite_stage_blob:(char*)__arg_buffer arg1:(double)__arg_buffer_length;
+- (double)__EXT_NATIVE____sqlite_clear_stage;
+- (double)__EXT_NATIVE____sqlite_result_size:(double)result;
+- (double)__EXT_NATIVE____sqlite_result_read:(char*)__arg_buffer arg1:(double)__arg_buffer_length;
+- (double)__EXT_NATIVE____sqlite_result_blob:(char*)__arg_buffer arg1:(double)__arg_buffer_length;
+- (double)__EXT_NATIVE____sqlite_result_free:(double)result;
+- (double)__EXT_NATIVE____sqlite_run_async:(char*)__arg_buffer arg1:(double)__arg_buffer_length;
+- (double)__EXT_NATIVE__sqlite_cancel:(double)job;
+- (double)__EXT_NATIVE__sqlite_jobs:(double)db;
+- (double)__EXT_NATIVE__sqlite_prepare:(double)db arg1:(char*)sql;
+- (double)__EXT_NATIVE__sqlite_finalize:(double)statement;
+- (double)__EXT_NATIVE__sqlite_step:(double)statement;
+- (double)__EXT_NATIVE__sqlite_reset:(double)statement;
+- (double)__EXT_NATIVE__sqlite_bind_count:(double)statement;
+- (double)__EXT_NATIVE__sqlite_bind_index:(double)statement arg1:(char*)name;
+- (double)__EXT_NATIVE__sqlite_bind_number:(double)statement arg1:(double)index arg2:(double)value;
+- (double)__EXT_NATIVE__sqlite_bind_real:(double)statement arg1:(double)index arg2:(double)value;
+- (double)__EXT_NATIVE__sqlite_bind_int64:(char*)__arg_buffer arg1:(double)__arg_buffer_length;
+- (double)__EXT_NATIVE__sqlite_bind_text:(double)statement arg1:(double)index arg2:(char*)value;
+- (double)__EXT_NATIVE__sqlite_bind_null:(double)statement arg1:(double)index;
+- (double)__EXT_NATIVE__sqlite_bind_blob:(char*)__arg_buffer arg1:(double)__arg_buffer_length;
+- (double)__EXT_NATIVE__sqlite_column_count:(double)statement;
+- (char*)__EXT_NATIVE__sqlite_column_name:(double)statement arg1:(double)column;
+- (double)__EXT_NATIVE__sqlite_column_type:(double)statement arg1:(double)column;
+- (double)__EXT_NATIVE__sqlite_column_number:(double)statement arg1:(double)column;
+- (double)__EXT_NATIVE__sqlite_column_int64:(double)statement arg1:(double)column arg2:(char*)__ret_buffer arg3:(double)__ret_buffer_length;
+- (char*)__EXT_NATIVE__sqlite_column_text:(double)statement arg1:(double)column;
+- (double)__EXT_NATIVE__sqlite_column_size:(double)statement arg1:(double)column;
+- (double)__EXT_NATIVE__sqlite_column_blob:(char*)__arg_buffer arg1:(double)__arg_buffer_length;
+- (double)__EXT_NATIVE__sqlite_blob_size:(double)db arg1:(char*)table arg2:(char*)column arg3:(double)rowid;
+- (double)__EXT_NATIVE__sqlite_blob_read:(char*)__arg_buffer arg1:(double)__arg_buffer_length;
+- (double)__EXT_NATIVE__sqlite_blob_write:(char*)__arg_buffer arg1:(double)__arg_buffer_length;
+- (double)__EXT_NATIVE__GMSQLite_invocation_handler:(char*)__ret_buffer arg1:(double)__ret_buffer_length;
+- (double)__EXT_NATIVE__GMSQLite_queue_buffer:(char*)__arg_buffer arg1:(double)__arg_buffer_length;
+@end
+

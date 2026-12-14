@@ -1,0 +1,10 @@
+{
+  "timeout": 900000,
+  "steps": [
+    {"until": "shot tests ", "timeout": 600000}, {"shot": "tests"},
+    {"until": "shot items ", "timeout": 120000}, {"shot": "items"},
+    {"until": "shot scores ", "timeout": 120000}, {"shot": "scores"},
+    {"until": "shot map ", "timeout": 120000}, {"shot": "map"},
+    {"until": "RESULT=", "timeout": 600000}, {"shot": "benchmark"}
+  ]
+}

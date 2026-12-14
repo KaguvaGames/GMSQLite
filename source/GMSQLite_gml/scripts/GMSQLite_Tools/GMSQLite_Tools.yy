@@ -1,0 +1,10 @@
+{
+  "$GMScript":"v1",
+  "%Name":"GMSQLite_Tools",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"GMSQLite_Tools",
+  "parent":{"name":"GMSQLite","path":"folders/GMSQLite.yy",},
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,7 @@
+<!DOCTYPE html><title>portal</title><body><script>
+// Like a game portal: the game is in an iframe of another site, without special headers. ?sandbox=1: without allow-same-origin
+addEventListener('message', e => console.log(e.data));
+const f = document.createElement('iframe'); f.width = 800; f.height = 400;
+if (location.search) f.sandbox = 'allow-scripts';
+f.src = location.href.replace('127.0.0.1', 'localhost').replace(/frame\.html.*/, 'bench.html'); document.body.append(f);
+</script>
