@@ -154,6 +154,11 @@ Copy the extensions `GMSQLite` and `ExtensionCore` and the scripts `GMSQLite_API
 
 Run extgen only through `tools/mac/extgen.sh`: it also repairs what extgen's code does wrong with emoji on HTML5 and with caught errors, and adds the libraries to `GMSQLite.yy`.
 
+## Support
+
+GMSQLite is free, also in games that you sell (see the licence). If it helps your game, you can support Kaguva Games
+on Ko-fi: https://ko-fi.com/kaguva. Tips pay for new extensions and test devices. They are never required.
+
 ## Licence
 
 GMSQLite: free to use, also in games you sell. Your game's credits must say "Uses GMSQLite by Kaguva Games". See [LICENSE](LICENSE).
