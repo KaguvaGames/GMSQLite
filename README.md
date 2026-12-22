@@ -33,12 +33,14 @@ Version 1.0.0, tested 2026-12-12 with runtime 2024.14.4.268 (VM). Every autotest
 | Linux x64 (glibc 2.34 and newer) | yes | 1,094 passed, 0 failed, on Ubuntu 24.04 |
 | HTML5 | yes | 1,086 passed, 0 failed (8 checks are only for the other platforms), in headless Edge, also in a frame of another site and in one without storage. No other browser tried |
 | Android (arm64-v8a, armeabi-v7a, x86_64) | yes | 1,094 passed, 0 failed, on an arm64 emulator (Android 15). The other two ABIs never ran |
-| iOS | yes | 1,094 passed, 0 failed, in the iOS simulator. Never on a real iPhone |
+| iOS | yes | 1,094 passed, 0 failed, in the iOS simulator |
+| Real iPhone 13 | | 1,094 passed, 0 failed |
+| Real Pixel 9 (Android 17) | | 1,094 passed, 0 failed, 2026-12-22 |
 
 The C++ alone: 19,166 checks on Linux, plain and with the address, undefined-behaviour and thread sanitizers, with and without GMJobs, 0 failed. What happens to a killed game was tested on Windows, in Edge, and with the C++
 on Linux and macOS: [docs/SAVES.md](docs/SAVES.md).
 
-Not tried: a real phone, YYC builds, Opera GX, a power cut, and browsers other than Edge.
+Not tried: killing the game on a phone, Android armeabi-v7a and x86_64 on a real device, YYC builds, Opera GX, a power cut, and browsers other than Edge.
 
 ## The main ideas
 
